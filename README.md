@@ -22,96 +22,55 @@ Create an interactive Gradio interface using `gr.Interface()`. Configure a textb
 ## PROGRAM
 
 ```
+
 import os
-import io
-from IPython.display import Image, display, HTML
-from PIL import Image
-import base64 
-from dotenv import load_dotenv, find_dotenv
-_ = load_dotenv(find_dotenv()) # read local .env file
-hf_api_key = os.environ['HF_API_KEY']
-# Helper function
-import requests, json
-
-#Summarization endpoint
-def get_completion(inputs, parameters=None,ENDPOINT_URL=os.environ['HF_API_SUMMARY_BASE']): 
-    headers = {
-      "Authorization": f"Bearer {hf_api_key}",
-      "Content-Type": "application/json"
-    }
-    data = { "inputs": inputs }
-    if parameters is not None:
-        data.update({"parameters": parameters})
-    response = requests.request("POST",
-                                ENDPOINT_URL, headers=headers,
-                                data=json.dumps(data)
-                               )
-    return json.loads(response.content.decode("utf-8"))
 import gradio as gr
-def summarize(input):
-    output = get_completion(input)
-    return output[0]['summary_text']
-    
-gr.close_all()
-demo = gr.Interface(fn=summarize, inputs="text", outputs="text")
-demo.launch(share=True, server_port=int(os.environ['PORT1']))
-API_URL = os.environ['HF_API_NER_BASE'] #NER endpoint
-text = "My name is Andrew, I'm building DeepLearningAI and I live in California"
-get_completion(text, parameters=None, ENDPOINT_URL= API_URL)
-def ner(input):
-    output = get_completion(input, parameters=None, ENDPOINT_URL=API_URL)
-    return {"text": input, "entities": output}
+from dotenv import load_dotenv
+from text_generation import Client
 
-gr.close_all()
-demo = gr.Interface(fn=ner,
-                    inputs=[gr.Textbox(label="Text to find entities", lines=2)],
-                    outputs=[gr.HighlightedText(label="Text with entities")],
-                    title="NER with dslim/bert-base-NER",
-                    description="Find entities using the `dslim/bert-base-NER` model under the hood!",
-                    allow_flagging="never",
-                    #Here we introduce a new tag, examples, easy to use examples for your application
-                    examples=["My name is Andrew and I live in California", "My name is Poli and work at HuggingFace"])
-demo.launch(share=True, server_port=int(os.environ['PORT3']))
-def merge_tokens(tokens):
-    merged_tokens = []
-    for token in tokens:
-        if merged_tokens and token['entity'].startswith('I-') and merged_tokens[-1]['entity'].endswith(token['entity'][2:]):
-            # If current token continues the entity of the last one, merge them
-            last_token = merged_tokens[-1]
-            last_token['word'] += token['word'].replace('##', '')
-            last_token['end'] = token['end']
-            last_token['score'] = (last_token['score'] + token['score']) / 2
-        else:
-            # Otherwise, add the token to the list
-            merged_tokens.append(token)
+load_dotenv()
 
-    return merged_tokens
+API_KEY = os.getenv("HF_API_KEY")
+API_URL = os.getenv("HF_API_FALCOM_BASE")
 
-def ner(input):
-    output = get_completion(input, parameters=None, ENDPOINT_URL=API_URL)
-    merged_tokens = merge_tokens(output)
-    return {"text": input, "entities": merged_tokens}
+client = Client(
+    API_URL,
+    headers={"Authorization": f"Basic {API_KEY}"},
+    timeout=120
+)
 
-gr.close_all()
-demo = gr.Interface(fn=ner,
-                    inputs=[gr.Textbox(label="Text to find entities", lines=2)],
-                    outputs=[gr.HighlightedText(label="Text with entities")],
-                    title="NER with dslim/bert-base-NER",
-                    description="Find entities using the `dslim/bert-base-NER` model under the hood!",
-                    allow_flagging="never",
-                    examples=["My name is Andrew, I'm building DeeplearningAI and I live in California", "My name is Poli, I live in Vienna and work at HuggingFace"])
+def chatbot(message, history):
+    prompt = ""
 
-demo.launch(share=True, server_port=int(os.environ['PORT4']))
-gr.close_all()
+    for user, assistant in history:
+        prompt += f"\nUser: {user}\nAssistant: {assistant}"
+
+    prompt += f"\nUser: {message}\nAssistant:"
+
+    response = client.generate(
+        prompt,
+        max_new_tokens=256
+    )
+
+    return response.generated_text.strip()
+
+demo = gr.ChatInterface(
+    fn=chatbot,
+    title="Dharun M - AI Chatbot",
+    description="Register Number: 212225230057"
+)
+
+demo.launch(share=True)
+
+
 ```
 
 ## OUTPUT
 
-<img width="1123" height="912" alt="image" src="https://github.com/user-attachments/assets/692a08c2-48f3-4bac-adf1-351085849937" />
+<img width="1912" height="962" alt="Screenshot 2026-12-01 155918" src="https://github.com/user-attachments/assets/b57aa034-8254-4a2a-87f6-89a7d351f297" />
 
-<img width="1110" height="941" alt="image" src="https://github.com/user-attachments/assets/35f2339e-2e89-4fa0-96a7-6e0f96104718" />
+<img width="1917" height="1078" alt="Screenshot 2026-12-01 155905" src="https://github.com/user-attachments/assets/79cf4612-6089-462f-b465-6602e19e5df1" />
 
-<img width="1112" height="945" alt="image" src="https://github.com/user-attachments/assets/9a288b09-72b3-4f30-a4ba-3613f06db935" />
 
 ## RESULT
 
