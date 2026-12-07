@@ -1,77 +1,127 @@
-# Development of a Named Entity Recognition (NER) Prototype Using a Fine-Tuned Transformer Model and Gradio Framework
-## NAME : DHARUN M
-## REG NO : 212225230057
+## Development of a Named Entity Recognition (NER) Prototype Using a Fine-Tuned BART Model and Gradio Framework
 
-## AIM
-To design and develop a prototype application for Named Entity Recognition (NER) by leveraging a fine-tuned Transformer model and deploying the application using the Gradio framework for user interaction and evaluation.
+### AIM:
+To design and develop a prototype application for Named Entity Recognition (NER) by leveraging a fine-tuned BART model and deploying the application using the Gradio framework for user interaction and evaluation.
 
-## PROBLEM STATEMENT
-Identifying important information such as names of people, organizations, and locations from large amounts of unstructured text manually is time-consuming and inefficient. Therefore, an automated system is required to recognize and classify named entities from text using Natural Language Processing (NLP) techniques. This experiment aims to develop an interactive NER application using a fine-tuned BERT model through the Hugging Face API and deploy it using Gradio.
+### PROBLEM STATEMENT:
 
-## DESIGN STEPS
+To develop an interactive NER application that accepts user-provided text, identifies named entities such as persons, organizations, and locations using a fine-tuned NLP model, and displays the recognized entities through a user-friendly Gradio interface.
 
-### STEP 1: Import Libraries and Configure API
-Import the required Python libraries such as Gradio, Requests, OS, and JSON. Load the Hugging Face API key and configure the API endpoint to access the pretrained NER model.
+### DESIGN STEPS:
+### STEP 1:
 
-### STEP 2: Implement Named Entity Recognition
-Define a function to send the input text to the Hugging Face Inference API. Process the returned response to identify and classify named entities such as persons, organizations, and locations. Merge subword tokens where necessary to obtain complete entity names.
+Import the required Python libraries and load the Hugging Face API key and NER endpoint from the .env file.
 
-### STEP 3: Develop and Deploy the Gradio Interface
-Create an interactive Gradio interface using `gr.Interface()`. Configure a textbox to accept user input and a highlighted text component to display the recognized entities. Launch the application for user interaction and evaluation.
+### STEP 2:
 
-## PROGRAM
+Create the get_completion() function to send the input text to the Hugging Face NER endpoint and process the returned entity information. Create the merge_tokens() function to combine tokenized entity words into complete entities.
 
+### STEP 3:
+
+Create the NER function and develop a Gradio interface with a text input box and highlighted entity output. Add example inputs and launch the application locally.
+
+### PROGRAM:
 ```
-
 import os
+import io
+from IPython.display import Image, display, HTML
+from PIL import Image
+import base64
+from dotenv import load_dotenv, find_dotenv
+
+_ = load_dotenv(find_dotenv())
+
+hf_api_key = os.environ['HF_API_KEY']
+
+import requests
+import json
 import gradio as gr
-from dotenv import load_dotenv
-from text_generation import Client
 
-load_dotenv()
 
-API_KEY = os.getenv("HF_API_KEY")
-API_URL = os.getenv("HF_API_FALCOM_BASE")
+def get_completion(inputs, parameters=None, ENDPOINT_URL=os.environ['HF_API_NER_BASE']):
+    headers = {
+        "Authorization": f"Bearer {hf_api_key}",
+        "Content-Type": "application/json"
+    }
 
-client = Client(
-    API_URL,
-    headers={"Authorization": f"Basic {API_KEY}"},
-    timeout=120
-)
+    data = {"inputs": inputs}
 
-def chatbot(message, history):
-    prompt = ""
+    if parameters is not None:
+        data.update({"parameters": parameters})
 
-    for user, assistant in history:
-        prompt += f"\nUser: {user}\nAssistant: {assistant}"
-
-    prompt += f"\nUser: {message}\nAssistant:"
-
-    response = client.generate(
-        prompt,
-        max_new_tokens=256
+    response = requests.request(
+        "POST",
+        ENDPOINT_URL,
+        headers=headers,
+        data=json.dumps(data)
     )
 
-    return response.generated_text.strip()
+    return response.json()
 
-demo = gr.ChatInterface(
-    fn=chatbot,
-    title="Dharun M - AI Chatbot",
-    description="Register Number: 212225230057"
+
+API_URL = os.environ['HF_API_NER_BASE']
+
+
+def merge_tokens(tokens):
+    merged_tokens = []
+
+    for token in tokens:
+        if merged_tokens and token['entity'].startswith('I-') and merged_tokens[-1]['entity'].endswith(token['entity'][2:]):
+            last_token = merged_tokens[-1]
+            last_token['word'] += token['word'].replace('##', '')
+            last_token['end'] = token['end']
+            last_token['score'] = (last_token['score'] + token['score']) / 2
+        else:
+            merged_tokens.append(token)
+
+    return merged_tokens
+
+
+def ner(input):
+    output = get_completion(
+        input,
+        parameters=None,
+        ENDPOINT_URL=API_URL
+    )
+
+    merged_tokens = merge_tokens(output)
+
+    return {
+        "text": input,
+        "entities": merged_tokens
+    }
+
+
+gr.close_all()
+
+demo = gr.Interface(
+    fn=ner,
+    inputs=[
+        gr.Textbox(
+            label="Text to find entities",
+            lines=2
+        )
+    ],
+    outputs=[
+        gr.HighlightedText(
+            label="Text with entities"
+        )
+    ],
+    title="NER with dslim/bert-base-NER",
+    description="Find entities using the dslim/bert-base-NER model under the hood!",
+    allow_flagging="never",
+    examples=[
+        "My name is Andrew and I live in California",
+        "My name is Poli and I work at HuggingFace"
+    ]
 )
 
-demo.launch(share=True)
-
-
+demo.launch(server_port=int(os.environ.get('PORT3', 7860)))
 ```
+### OUTPUT:
 
-## OUTPUT
-
-<img width="1912" height="962" alt="Screenshot 2026-12-01 155918" src="https://github.com/user-attachments/assets/b57aa034-8254-4a2a-87f6-89a7d351f297" />
-
-<img width="1917" height="1078" alt="Screenshot 2026-12-01 155905" src="https://github.com/user-attachments/assets/79cf4612-6089-462f-b465-6602e19e5df1" />
+<img width="1847" height="852" alt="7a936740-a6c6-45a1-8860-cc50b7f6e4ab" src="https://github.com/user-attachments/assets/038e5bbe-3fc8-4299-a482-8216697200fe" />
 
 
-## RESULT
-
-Thus, a prototype Named Entity Recognition application was developed successfully using the Hugging Face `dslim/bert-base-NER` model and Gradio framework. The application identifies and classifies named entities from user-provided text and presents the results through an interactive interface.
+### RESULT:
+Thus, a Named Entity Recognition (NER) prototype was successfully developed using a fine-tuned NLP model and deployed through the Gradio framework. The application successfully identifies entities such as Person, Organization, and Location from user-provided text through a simple interactive interface.
